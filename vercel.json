@@ -1,11 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
-  "rewrites": [
-    { "source": "/static/css/(.*)", "destination": "/static/css/$1" },
-    { "source": "/static/js/(.*)", "destination": "/static/js/$1" },
-    { "source": "/static/images/(.*)", "destination": "/static/images/$1" },
-    { "source": "/(.*)", "destination": "/api/index.py" }
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "api/index.py"
+    }
   ]
 }
-
