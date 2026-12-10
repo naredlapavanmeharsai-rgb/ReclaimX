@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <h1>Account Profile</h1>
+    <p>Manage your contact details and inspect your account security status.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container" style="max-width:720px;">
+    <div class="form-card">
+      <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border-light);">
+        <div class="nav-avatar" style="width:56px;height:56px;font-size:1.35rem;">{{ current_user['full_name'][:1]|upper }}</div>
+        <div>
+          <h2 style="font-size:1.3rem;">{{ current_user['full_name'] }}</h2>
+          <div class="form-hint">{{ current_user['email'] }} &middot; Role: <strong>{{ current_user['role']|title }}</strong></div>
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('profile') }}" data-validate="true">
+        <div class="form-group">
+          <label for="full_name" class="form-label">Full Name *</label>
+          <input type="text" id="full_name" name="full_name" class="form-control" data-required="true" data-minlength="2" value="{{ current_user['full_name'] }}">
+          <span class="field-error" data-error-for="full_name"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="phone" class="form-label">Phone Number (Private)</label>
+          <input type="text" id="phone" name="phone" class="form-control" value="{{ current_user['phone'] or '' }}">
+          <span class="form-hint">Your phone and email are kept private and never shown on public search cards.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="new_password" class="form-label">New Password (leave blank to keep current)</label>
+          <input type="password" id="new_password" name="new_password" class="form-control" placeholder="Enter new password if changing">
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+          <button type="submit" class="btn btn-primary">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
+

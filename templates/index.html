@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+
+{% block title %}ReclaimX — Lost Today. Found Tomorrow.{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-badge">
+        <img src="{{ url_for('static', filename='images/reclaimx-symbol.svg') }}" alt="" width="18" height="18" style="border-radius:4px;">
+        ReclaimX &middot; Lost Today. Found Tomorrow.
+      </span>
+      <h1 class="hero-title">Lost Something? <span class="text-gradient">Let's Find It.</span></h1>
+      <p class="hero-subtitle">
+        ReclaimX analyzes uploaded photos, semantic descriptions, locations, and timestamps
+        across four collaborative AI agents to uncover accurate matches and verify true ownership safely.
+      </p>
+
+      <div class="hero-cta-group">
+        <a href="{{ url_for('report_lost') }}" class="btn btn-lg btn-primary">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          Report Lost Item
+        </a>
+        <a href="{{ url_for('report_found') }}" class="btn btn-lg btn-secondary">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+          Report Found Item
+        </a>
+        <a href="{{ url_for('search') }}" class="btn btn-lg btn-outline-light">Browse Items</a>
+      </div>
+
+      <div class="hero-trust">
+        <span class="hero-trust-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          CLIP / OpenCV Image Matching
+        </span>
+        <span class="hero-trust-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Sentence Transformer NLP
+        </span>
+        <span class="hero-trust-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Protected Ownership Q&amp;A
+        </span>
+      </div>
+    </div>
+
+    <!-- Transparent Weighted Scoring Card with ReclaimX Brand Header -->
+    <div class="hero-visual-card">
+      <div style="border-radius:14px;overflow:hidden;margin-bottom:1.15rem;border:1px solid rgba(168,85,247,0.28);">
+        <img src="{{ url_for('static', filename='images/reclaimx-logo.jpg') }}" alt="ReclaimX — Lost Today. Found Tomorrow." style="width:100%;height:155px;object-fit:cover;">
+      </div>
+      <div class="visual-card-header">
+        <div>
+          <div style="font-size:0.78rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">Explainable AI Engine</div>
+          <div style="font-weight:700;font-size:1.1rem;color:#fff;">Weighted Match Formula</div>
+        </div>
+        <span class="agent-chip">
+          <span style="width:7px;height:7px;border-radius:50%;background:#10b981;"></span>
+          {{ ai_status.summary_label }}
+        </span>
+      </div>
+
+      <div class="weight-row">
+        <div class="weight-row-label">
+          <span>1. Image Similarity ({{ ai_status.vision_engine }})</span>
+          <strong>{{ weights.image }}%</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:{{ weights.image }}%;"></div></div>
+      </div>
+
+      <div class="weight-row">
+        <div class="weight-row-label">
+          <span>2. Name &amp; Description ({{ ai_status.text_engine }})</span>
+          <strong>{{ weights.description }}%</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill progress-fill-blue" style="width:{{ weights.description }}%;"></div></div>
+      </div>
+
+      <div class="weight-row">
+        <div class="weight-row-label">
+          <span>3. Location Similarity</span>
+          <strong>{{ weights.location }}%</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill progress-fill-green" style="width:{{ weights.location }}%;"></div></div>
+      </div>
+
+      <div class="weight-row" style="margin-bottom:1.15rem;">
+        <div class="weight-row-label">
+          <span>4. Date &amp; Time Proximity</span>
+          <strong>{{ weights.date }}%</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill progress-fill-amber" style="width:{{ weights.date }}%;"></div></div>
+      </div>
+
+      <div style="background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:0.9rem;font-size:0.83rem;color:#cbd5e1;">
+        <strong style="color:#a5b4fc;">Important Safeguard:</strong> Scores range from 0–100 to rank candidates transparently.
+        A high score is never treated as proof of ownership until Agent 3 verifies private identifying details.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Live Statistics Section -->
+<section class="section-sm" style="margin-top:-2.25rem;position:relative;z-index:10;">
+  <div class="container">
+    <div class="grid-4">
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_lost }}</div>
+        <div class="stat-label">Lost Items Reported</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_found }}</div>
+        <div class="stat-label">Found Items Reported</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_matches }}</div>
+        <div class="stat-label">AI Potential Matches</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_recovered }}</div>
+        <div class="stat-label">Successfully Recovered</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works (4-Agent Workflow) -->
+<section class="section" id="how-it-works">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-eyebrow">Multi-Agent Architecture</span>
+      <h2 class="section-title">How ReclaimX Finds Your Belongings</h2>
+      <p class="section-subtitle">Four specialized Python AI agents collaborate automatically every time a lost or found report is submitted.</p>
+    </div>
+
+    <div class="grid-4">
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+        </div>
+        <span class="badge badge-purple" style="margin-bottom:0.65rem;">Agent 1</span>
+        <h3 style="font-size:1.08rem;margin-bottom:0.45rem;">Image Analysis Agent</h3>
+        <p class="text-muted" style="font-size:0.9rem;">
+          Processes uploaded photos with OpenCV &amp; CLIP embeddings, extracting dominant colors, edges, aspect ratios, and visual feature vectors.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </div>
+        <span class="badge badge-open" style="margin-bottom:0.65rem;">Agent 2</span>
+        <h3 style="font-size:1.08rem;margin-bottom:0.45rem;">Matching Agent</h3>
+        <p class="text-muted" style="font-size:0.9rem;">
+          Compares lost and found reports across image, Sentence Transformer text, location, and date proximity, ranking matches from 0 to 100.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <polyline points="9 12 11 14 15 10"></polyline>
+          </svg>
+        </div>
+        <span class="badge badge-pending" style="margin-bottom:0.65rem;">Agent 3</span>
+        <h3 style="font-size:1.08rem;margin-bottom:0.45rem;">Ownership Verification</h3>
+        <p class="text-muted" style="font-size:0.9rem;">
+          Generates targeted verification questions and checks claimant answers against hidden private notes without exposing secret details.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+        </div>
+        <span class="badge badge-found" style="margin-bottom:0.65rem;">Agent 4</span>
+        <h3 style="font-size:1.08rem;margin-bottom:0.45rem;">Notification Agent</h3>
+        <p class="text-muted" style="font-size:0.9rem;">
+          Alerts both the lost-item owner and the finder inside their dashboards whenever strong matches or verification updates arrive.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Section -->
+<section class="section section-dark" id="features">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-eyebrow" style="background:rgba(129,140,248,0.18);color:#c7d2fe;">Key Capabilities</span>
+      <h2 class="section-title" style="color:#fff;">Built for Real-World Recovery &amp; Trust</h2>
+      <p class="section-subtitle" style="color:#94a3b8;">Every component is deterministic, privacy-conscious, and includes tested classical ML fallbacks when deep learning weights are offline.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card card-dark">
+        <h3 style="margin-bottom:0.5rem;font-size:1.08rem;">Multi-Modal Similarity</h3>
+        <p style="color:#94a3b8;font-size:0.9rem;">
+          Combines CLIP or OpenCV HSV + ORB visual features with Sentence Transformers (or TF-IDF cosine fallback) so matches work even with paraphrased descriptions.
+        </p>
+      </div>
+      <div class="card card-dark">
+        <h3 style="margin-bottom:0.5rem;font-size:1.08rem;">Zero-Leakage Verification</h3>
+        <p style="color:#94a3b8;font-size:0.9rem;">
+          Private identifying details (serial numbers, stickers, lockscreen clues) stay strictly hidden from public search pages and claimants.
+        </p>
+      </div>
+      <div class="card card-dark">
+        <h3 style="margin-bottom:0.5rem;font-size:1.08rem;">Configurable Weights &amp; Auditability</h3>
+        <p style="color:#94a3b8;font-size:0.9rem;">
+          Inspect exact image, description, location, and date sub-scores on every match card, or adjust scoring weights from the dashboard.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Recent Reports Showcase -->
+<section class="section">
+  <div class="container">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:1rem;margin-bottom:2rem;">
+      <div>
+        <span class="section-eyebrow">Live Feed</span>
+        <h2 class="section-title" style="margin-bottom:0;">Recent Community Reports</h2>
+      </div>
+      <a href="{{ url_for('search') }}" class="btn btn-outline">View All Reports &rarr;</a>
+    </div>
+
+    {% if recent_items %}
+      <div class="grid-3">
+        {% for item in recent_items %}
+          <article class="item-card">
+            <div class="item-card-media">
+              {% if item['image_path'] %}
+                <img src="{{ url_for('static', filename=item['image_path']) }}" alt="{{ item['item_name'] }}">
+              {% else %}
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5">
+                  <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+              {% endif %}
+              <div class="item-card-badges">
+                <span class="badge {% if item['report_type'] == 'lost' %}badge-lost{% else %}badge-found{% endif %}">
+                  {{ item['report_type']|upper }}
+                </span>
+                <span class="badge {% if item['status'] == 'recovered' %}badge-recovered{% else %}badge-open{% endif %}">
+                  {{ item['status']|title }}
+                </span>
+              </div>
+            </div>
+            <div class="item-card-body">
+              <div style="font-size:0.78rem;font-weight:600;color:var(--indigo-600);margin-bottom:0.2rem;">{{ item['category'] }}</div>
+              <h3 class="item-card-title">{{ item['item_name'] }}</h3>
+              <p class="item-card-desc">{{ item['description'][:110] }}{% if item['description']|length > 110 %}...{% endif %}</p>
+              <div class="item-meta">
+                <div class="item-meta-row">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                  <span>{{ item['location'] }}</span>
+                </div>
+                <div class="item-meta-row">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                  <span>{{ item['event_date'] }}{% if item['event_time'] %} at {{ item['event_time'] }}{% endif %}</span>
+                </div>
+              </div>
+              <a href="{{ url_for('item_detail', item_id=item['id']) }}" class="btn btn-sm btn-outline" style="width:100%;">Inspect Report</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </div>
+        <h3 style="margin-bottom:0.4rem;">No Reports Submitted Yet</h3>
+        <p class="text-muted" style="margin-bottom:1.25rem;">Be the first to report a lost or found item, or sign in as Admin to load the evaluation demo dataset.</p>
+        <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+          <a href="{{ url_for('report_lost') }}" class="btn btn-primary">Report Lost Item</a>
+          <a href="{{ url_for('report_found') }}" class="btn btn-outline">Report Found Item</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+

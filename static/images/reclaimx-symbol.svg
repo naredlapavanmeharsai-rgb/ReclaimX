@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="rxBg" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="rxWhite" x1="30" y1="22" x2="88" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="rxOrbit" x1="16" y1="88" x2="104" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark navy emblem background -->
+  <rect width="120" height="120" rx="26" fill="url(#rxBg)"/>
+
+  <!-- Upper-right spark rays -->
+  <polygon points="82,25 89,14 95,19" fill="#d946ef"/>
+  <polygon points="91,33 103,24 106,31" fill="#a855f7"/>
+
+  <!-- Geometric R silhouette with integrated location-pin negative space -->
+  <path d="M32 24 H66 C82 24 91 34 91 49 C91 61 84 69 73 72 L91 96 H72 L56 74 H48 V96 H32 V24 Z" fill="url(#rxWhite)"/>
+  <!-- Location pin cutout inside R -->
+  <path d="M59 35 C50 35 44 41 44 50 C44 60 59 74 59 74 C59 74 74 60 74 50 C74 41 68 35 59 35 Z" fill="#0f172a"/>
+  <circle cx="59" cy="49" r="5.5" fill="#ffffff"/>
+
+  <!-- Purple-magenta orbital swoop around the symbol -->
+  <path d="M22 72 C13 85 26 95 54 87 C84 79 107 58 102 44 C99 38 92 36 85 37 C94 40 96 47 90 55 C79 69 52 80 34 81 C25 81 22 76 26 70 Z" fill="url(#rxOrbit)"/>
+</svg>
+

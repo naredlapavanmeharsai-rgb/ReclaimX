@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+
+{% block title %}Verify Ownership — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <span class="badge badge-pending" style="margin-bottom:0.65rem;">Agent 3: Privacy-Preserving Ownership Verification</span>
+    <h1>Verify Ownership</h1>
+    <p>Answer the security questions generated from the item category and protected report details. Stored private answers are never exposed prior to verification.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container" style="max-width:960px;">
+    <!-- Match Summary -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
+        <div>
+          <div class="form-hint">Candidate Match #{{ match['id'] }} &middot; AI Similarity Score: <strong>{{ match['overall_score']|round(1) }} / 100</strong></div>
+          <h2 style="font-size:1.25rem;">{{ match['lost_name'] }} &harr; {{ match['found_name'] }}</h2>
+          <div class="form-hint">Lost at {{ match['lost_location'] }} ({{ match['lost_date'] }}) &middot; Found at {{ match['found_location'] }} ({{ match['found_date'] }})</div>
+        </div>
+        <span class="badge {% if match['status'] == 'verified' %}badge-found{% else %}badge-pending{% endif %}">
+          Match Status: {{ match['status']|replace('_', ' ')|title }}
+        </span>
+      </div>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <!-- Claimant Verification Form -->
+      <div class="form-card">
+        <h2 style="font-size:1.18rem;margin-bottom:0.4rem;">Verification Challenge</h2>
+        <p class="text-muted" style="font-size:0.86rem;margin-bottom:1.25rem;">
+          Agent 3 compares your responses against protected details recorded in the original report.
+        </p>
+
+        {% if match['status'] == 'verified' %}
+          <div class="alert alert-success alert-inline">
+            <span>Ownership has been verified and both items have been marked as <strong>Recovered</strong>!</span>
+          </div>
+        {% elif current_user %}
+          <form method="POST" action="{{ url_for('verify_ownership', match_id=match['id']) }}" data-validate="true" data-loading="true" data-loading-text="Agent 3 is evaluating your ownership answers...">
+            {% for q in questions %}
+              <div class="form-group">
+                <label for="q_{{ loop.index0 }}" class="form-label">{{ loop.index }}. {{ q.prompt }}</label>
+                <input type="hidden" name="question_keys" value="{{ q.key }}">
+                <input type="hidden" name="question_prompts" value="{{ q.prompt }}">
+                <input type="text" id="q_{{ loop.index0 }}" name="answers" class="form-control" placeholder="{{ q.placeholder }}" data-required="true" data-minlength="2">
+                <span class="field-error" data-error-for="q_{{ loop.index0 }}"></span>
+              </div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary" style="width:100%;">Submit Answers for AI Verification</button>
+          </form>
+        {% else %}
+          <div class="alert alert-warning alert-inline">
+            <span>Please sign in to submit an ownership verification claim.</span>
+          </div>
+          <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary" style="width:100%;">Sign In to Verify</a>
+        {% endif %}
+      </div>
+
+      <!-- Verification History & Manual Review -->
+      <div class="card">
+        <h2 style="font-size:1.18rem;margin-bottom:0.5rem;">Verification Attempts &amp; Review</h2>
+        <p class="text-muted" style="font-size:0.86rem;margin-bottom:1rem;">
+          Borderline cases are flagged for manual review by the item reporter or administrator before final recovery confirmation.
+        </p>
+
+        {% if attempts %}
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+            {% for a in attempts %}
+              <div style="border:1px solid var(--border-light);border-radius:12px;padding:1rem;background:var(--surface-alt);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                  <strong>{{ a['claimant_name'] }}</strong>
+                  <span class="badge {% if a['status'] == 'verified' %}badge-found{% elif a['status'] == 'rejected' %}badge-lost{% else %}badge-pending{% endif %}">
+                    {{ a['status']|replace('_', ' ')|title }} ({{ a['verification_score']|round(1) }}%)
+                  </span>
+                </div>
+                <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:0.65rem;">{{ a['evaluator_notes'] }}</p>
+
+                {% if can_review %}
+                  <div style="background:#fff;border:1px solid var(--border-light);border-radius:8px;padding:0.7rem;font-size:0.82rem;margin-bottom:0.75rem;">
+                    <strong style="display:block;margin-bottom:0.3rem;">Submitted Answers (Owner/Admin Review):</strong>
+                    {% for qa in a['parsed_qa'] %}
+                      <div style="margin-bottom:0.25rem;">
+                        <span class="text-muted">{{ qa.prompt }}</span><br>
+                        <span>&rarr; <strong>{{ qa.answer }}</strong></span>
+                      </div>
+                    {% endfor %}
+                  </div>
+
+                  {% if a['status'] != 'verified' and match['status'] != 'verified' %}
+                    <div style="display:flex;gap:0.5rem;">
+                      <form method="POST" action="{{ url_for('review_verification', verification_id=a['id'], decision='approve') }}">
+                        <button type="submit" class="btn btn-sm btn-success">Approve &amp; Mark Recovered</button>
+                      </form>
+                      <form method="POST" action="{{ url_for('review_verification', verification_id=a['id'], decision='reject') }}">
+                        <button type="submit" class="btn btn-sm btn-danger">Reject Claim</button>
+                      </form>
+                    </div>
+                  {% endif %}
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state" style="padding:2rem 1rem;">
+            <p class="text-muted">No verification attempts submitted yet for this match.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+

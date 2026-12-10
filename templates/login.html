@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Login — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:480px;">
+    <div class="form-card">
+      <div style="text-align:center;margin-bottom:1.5rem;">
+        <span class="badge badge-purple" style="margin-bottom:0.65rem;">Welcome Back</span>
+        <h1 style="font-size:1.75rem;margin-bottom:0.35rem;">Sign In to Your Account</h1>
+        <p class="text-muted" style="font-size:0.9rem;">Access your reports, AI matches, notifications, and ownership verifications.</p>
+      </div>
+
+      <form method="POST" action="{{ url_for('login') }}" data-validate="true">
+        <input type="hidden" name="next" value="{{ next_url or '' }}">
+        <div class="form-group">
+          <label for="email" class="form-label">Email Address</label>
+          <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com" data-required="true">
+          <span class="field-error" data-error-for="email"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="password" class="form-label">Password</label>
+          <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" data-required="true">
+          <span class="field-error" data-error-for="password"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">Sign In</button>
+      </form>
+
+      <div style="text-align:center;margin-top:1.25rem;font-size:0.9rem;" class="text-muted">
+        Don't have an account? <a href="{{ url_for('register') }}" style="color:var(--indigo-600);font-weight:600;">Create one</a>
+      </div>
+
+      {% if demo_accounts %}
+        <div style="margin-top:1.5rem;padding-top:1.15rem;border-top:1px solid var(--border-light);font-size:0.82rem;color:var(--text-secondary);">
+          <strong style="display:block;margin-bottom:0.4rem;color:var(--navy-900);">Demo Accounts for Testing:</strong>
+          <div><strong>Admin:</strong> <code>admin@detective.local</code> / <code>Admin@123</code></div>
+          <div><strong>Demo User:</strong> <code>alex@detective.local</code> / <code>Demo@123</code></div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+

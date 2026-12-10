@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block title %}Report Found Item — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <span class="badge badge-found" style="margin-bottom:0.75rem;">Found Item Report</span>
+    <h1>Report a Found Item</h1>
+    <p>Thank you for helping someone recover their belongings. Upload a clear photo and details — our AI agents will automatically check existing lost reports.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container" style="max-width:860px;">
+    <form method="POST" action="{{ url_for('report_found') }}" enctype="multipart/form-data" class="form-card" data-validate="true" data-loading="true" data-loading-text="Agent 1 &amp; 2 are comparing your found item against active lost reports...">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="item_name" class="form-label">Item Name *</label>
+          <input type="text" id="item_name" name="item_name" class="form-control" placeholder="e.g., Black Leather Wallet or Laptop" data-required="true" data-minlength="3" value="{{ form_data.get('item_name', '') }}">
+          <span class="field-error" data-error-for="item_name"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="category" class="form-label">Item Category *</label>
+          <select id="category" name="category" class="form-control" data-required="true">
+            <option value="">Select category...</option>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+          <span class="field-error" data-error-for="category"></span>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label for="description" class="form-label">Description *</label>
+          <textarea id="description" name="description" rows="4" class="form-control" placeholder="Describe general appearance, visible brand, color, and condition (avoid posting sensitive ID numbers publicly)..." data-required="true" data-minlength="10">{{ form_data.get('description', '') }}</textarea>
+          <span class="field-error" data-error-for="description"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="event_date" class="form-label">Date Found *</label>
+          <input type="date" id="event_date" name="event_date" class="form-control" data-required="true" value="{{ form_data.get('event_date', '') }}">
+          <span class="field-error" data-error-for="event_date"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="event_time" class="form-label">Approximate Time Found</label>
+          <input type="time" id="event_time" name="event_time" class="form-control" value="{{ form_data.get('event_time', '') }}">
+        </div>
+
+        <div class="form-group form-group-full">
+          <label for="location" class="form-label">Location Where Found *</label>
+          <input type="text" id="location" name="location" list="locationSuggestionsFound" class="form-control" placeholder="e.g., Student Union Cafeteria Table 4" data-required="true" data-minlength="3" value="{{ form_data.get('location', '') }}">
+          <datalist id="locationSuggestionsFound">
+            <option value="Central Library - 2nd Floor">
+            <option value="Student Union Cafeteria">
+            <option value="Engineering Block A">
+            <option value="Computer Science Lab 3">
+            <option value="Main Campus Bus Stop">
+            <option value="Sports Complex Locker Room">
+          </datalist>
+          <span class="field-error" data-error-for="location"></span>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label for="identifying_info" class="form-label">Additional Details (Handoff / Hidden Notes)</label>
+          <textarea id="identifying_info" name="identifying_info" rows="3" class="form-control" placeholder="Where is the item currently kept (e.g., Campus Security Desk) and any hidden marks only the owner would know?">{{ form_data.get('identifying_info', '') }}</textarea>
+          <span class="form-hint">Kept private to assist ownership verification and safe handoff.</span>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label for="imageInput" class="form-label">Upload Found Item Image (Recommended)</label>
+          <div class="upload-dropzone" id="uploadDropzone">
+            <input type="file" id="imageInput" name="image" accept=".png,.jpg,.jpeg,.webp,.gif" class="sr-only">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="1.8" style="margin:0 auto 0.5rem;">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <div style="font-weight:600;color:var(--navy-800);">Click to upload or drag &amp; drop a photo</div>
+            <div class="form-hint">PNG, JPG, JPEG, WEBP, or GIF (max 5 MB)</div>
+
+            <div class="upload-preview-wrap" id="uploadPreviewWrap">
+              <img src="" alt="Selected preview" class="upload-preview-img" id="uploadPreviewImg">
+              <div style="text-align:left;flex:1;">
+                <div id="uploadFileName" style="font-weight:600;font-size:0.9rem;"></div>
+                <div id="uploadFileSize" class="form-hint"></div>
+              </div>
+              <button type="button" id="clearImageBtn" class="btn btn-sm btn-outline">Remove</button>
+            </div>
+          </div>
+          <span class="field-error" id="imageError"></span>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:0.85rem;margin-top:1rem;">
+        <a href="{{ url_for('index') }}" class="btn btn-outline">Cancel</a>
+        <button type="submit" class="btn btn-secondary">
+          Submit Found Report &amp; Find Owner
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+

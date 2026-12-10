@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+
+{% block title %}User Dashboard — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
+    <div>
+      <h1>Welcome back, {{ current_user['full_name'] }}</h1>
+      <p>Track your reported items, inspect AI matches, respond to verification checks, and view live notifications.</p>
+    </div>
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+      <a href="{{ url_for('report_lost') }}" class="btn btn-primary">+ Report Lost</a>
+      <a href="{{ url_for('report_found') }}" class="btn btn-secondary">+ Report Found</a>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <!-- Dashboard KPI Cards -->
+    <div class="grid-4" style="margin-bottom:2rem;">
+      <div class="stat-card">
+        <div class="stat-value">{{ user_stats.lost_count }}</div>
+        <div class="stat-label">Your Lost Items Reported</div>
+        <div class="form-hint" style="margin-top:0.25rem;">Platform total: {{ platform_stats.total_lost }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ user_stats.found_count }}</div>
+        <div class="stat-label">Your Found Items Reported</div>
+        <div class="form-hint" style="margin-top:0.25rem;">Platform total: {{ platform_stats.total_found }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ user_stats.matches_count }}</div>
+        <div class="stat-label">Potential AI Matches</div>
+        <div class="form-hint" style="margin-top:0.25rem;">Platform total: {{ platform_stats.total_matches }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ user_stats.recovered_count }}</div>
+        <div class="stat-label">Items Recovered</div>
+        <div class="form-hint" style="margin-top:0.25rem;">Platform total: {{ platform_stats.total_recovered }}</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="align-items:start;margin-bottom:2rem;">
+      <!-- Notifications Panel -->
+      <div class="card" id="notifications">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h2 style="font-size:1.18rem;">Notifications (Agent 4)</h2>
+          {% if notifications %}
+          <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+            <button type="submit" class="btn btn-sm btn-outline">Mark All Read</button>
+          </form>
+          {% endif %}
+        </div>
+
+        {% if notifications %}
+        <div style="display:flex;flex-direction:column;gap:0.75rem;max-height:380px;overflow-y:auto;">
+          {% for n in notifications %}
+          <div
+            style="padding:0.9rem;border-radius:12px;border:1px solid var(--border-light);background:{% if not n['is_read'] %}#eef2ff{% else %}var(--surface-alt){% endif %};">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
+              <strong style="font-size:0.92rem;color:var(--navy-900);">{{ n['title'] }}</strong>
+              {% if not n['is_read'] %}
+              <span class="badge badge-purple">New</span>
+              {% endif %}
+            </div>
+            <p style="font-size:0.86rem;color:var(--text-secondary);margin:0.3rem 0 0.5rem;">{{ n['message'] }}</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+              <span class="form-hint">{{ n['created_at'][:16].replace('T', ' ') }}</span>
+              <div style="display:flex;gap:0.45rem;">
+                {% if n['match_id'] %}
+                <a href="{{ url_for('verify_ownership', match_id=n['match_id']) }}" class="btn btn-sm btn-primary">Open
+                  Match</a>
+                {% endif %}
+                {% if not n['is_read'] %}
+                <form method="POST" action="{{ url_for('mark_notification_read', notif_id=n['id']) }}">
+                  <button type="submit" class="btn btn-sm btn-outline">Dismiss</button>
+                </form>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:2rem 1rem;">
+          <p class="text-muted">No notifications yet. When Agent 2 finds a match or someone attempts ownership
+            verification, Agent 4 will alert you here.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Configurable AI Weights Panel -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+          <h2 style="font-size:1.18rem;">AI Scoring Weights</h2>
+          <span class="badge badge-found" id="weightTotalBadge">Total: 100%</span>
+        </div>
+        <p class="text-muted" style="font-size:0.86rem;margin-bottom:1rem;">
+          Active AI Engines: <strong>{{ ai_status.vision_engine }}</strong> + <strong>{{ ai_status.text_engine
+            }}</strong>.
+          Customize how Agent 2 weights each modality when ranking matches.
+        </p>
+
+        <form method="POST" action="{{ url_for('update_weights') }}" data-loading="true"
+          data-loading-text="Updating AI weights and re-scoring matches...">
+          <div class="form-grid" style="gap:0.85rem;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="w_image" class="form-label">Image Similarity (%)</label>
+              <input type="number" id="w_image" name="image_weight" min="0" max="100"
+                class="form-control ai-weight-input" value="{{ weights.image }}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="w_desc" class="form-label">Description Similarity (%)</label>
+              <input type="number" id="w_desc" name="description_weight" min="0" max="100"
+                class="form-control ai-weight-input" value="{{ weights.description }}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="w_loc" class="form-label">Location Similarity (%)</label>
+              <input type="number" id="w_loc" name="location_weight" min="0" max="100"
+                class="form-control ai-weight-input" value="{{ weights.location }}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="w_date" class="form-label">Date Proximity (%)</label>
+              <input type="number" id="w_date" name="date_weight" min="0" max="100" class="form-control ai-weight-input"
+                value="{{ weights.date }}">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:0.65rem;margin-top:1.1rem;">
+            <button type="submit" id="saveWeightsBtn" class="btn btn-sm btn-primary">Apply Weights &amp;
+              Re-Score</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Verification Activity -->
+    {% if verifications %}
+    <div class="card" style="margin-bottom:2rem;">
+      <h2 style="font-size:1.18rem;margin-bottom:1rem;">Ownership Verification Activity</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Claimant</th>
+              <th>Agent 3 Score</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in verifications %}
+            <tr>
+              <td><strong>{{ v['lost_name'] }}</strong> &harr; {{ v['found_name'] }}</td>
+              <td>{{ v['claimant_name'] }}</td>
+              <td>{{ v['verification_score']|round(1) }}%</td>
+              <td>
+                <span
+                  class="badge {% if v['status'] == 'verified' %}badge-found{% elif v['status'] == 'rejected' %}badge-lost{% else %}badge-pending{% endif %}">
+                  {{ v['status']|replace('_', ' ')|title }}
+                </span>
+              </td>
+              <td>
+                <a href="{{ url_for('verify_ownership', match_id=v['match_id']) }}"
+                  class="btn btn-sm btn-outline">Review</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Recent User Reports -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h2 style="font-size:1.18rem;">Your Recent Reports</h2>
+        <a href="{{ url_for('matches') }}" class="btn btn-sm btn-outline">View All AI Matches</a>
+      </div>
+
+      {% if my_items %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Item Name</th>
+              <th>Category</th>
+              <th>Location</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in my_items %}
+            <tr>
+              <td>
+                <span class="badge {% if item['report_type'] == 'lost' %}badge-lost{% else %}badge-found{% endif %}">
+                  {{ item['report_type']|upper }}
+                </span>
+              </td>
+              <td><a href="{{ url_for('item_detail', item_id=item['id']) }}"
+                  style="font-weight:600;color:var(--indigo-600);">{{ item['item_name'] }}</a></td>
+              <td>{{ item['category'] }}</td>
+              <td>{{ item['location'] }}</td>
+              <td>{{ item['event_date'] }}</td>
+              <td>
+                <span
+                  class="badge {% if item['status'] == 'recovered' %}badge-recovered{% elif item['status'] == 'matched' %}badge-pending{% else %}badge-open{% endif %}">
+                  {{ item['status']|title }}
+                </span>
+              </td>
+              <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <a href="{{ url_for('matches', item_id=item['id']) }}" class="btn btn-sm btn-primary">Matches</a>
+                <a href="{{ url_for('edit_item', item_id=item['id']) }}" class="btn btn-sm btn-outline">Edit</a>
+                <form id="dashDel-{{ item['id'] }}" method="POST"
+                  action="{{ url_for('delete_item', item_id=item['id']) }}" style="display:inline;">
+                  <button type="button" class="btn btn-sm btn-danger"
+                    onclick="confirmDelete('dashDel-{{ item['id'] }}', '{{ item['item_name']|e }}')">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <h3 style="margin-bottom:0.4rem;">You Haven't Submitted Any Reports Yet</h3>
+        <p class="text-muted" style="margin-bottom:1.15rem;">Report a lost or found item to activate ReclaimX's AI
+          Matching Engine.</p>
+        <div style="display:flex;justify-content:center;gap:0.75rem;">
+          <a href="{{ url_for('report_lost') }}" class="btn btn-primary">Report Lost Item</a>
+          <a href="{{ url_for('report_found') }}" class="btn btn-secondary">Report Found Item</a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

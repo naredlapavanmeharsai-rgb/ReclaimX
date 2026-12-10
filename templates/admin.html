@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Console — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
+    <div>
+      <span class="badge badge-purple" style="margin-bottom:0.65rem;">Administrator Control Panel</span>
+      <h1>Admin Console</h1>
+      <p>Manage all reports, review verification disputes, trigger full AI scans, or load clearly labeled demo test data.</p>
+    </div>
+    <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+      <form method="POST" action="{{ url_for('admin_seed_demo') }}">
+        <button type="submit" class="btn btn-secondary" data-loading-trigger="true" data-loading-text="Generating clearly labeled demo items &amp; running AI matching...">
+          Load Demo Test Dataset
+        </button>
+      </form>
+      <form method="POST" action="{{ url_for('rescan_all') }}">
+        <button type="submit" class="btn btn-primary" data-loading-trigger="true" data-loading-text="Running full AI match scan...">
+          Re-Scan All Matches
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <div class="grid-4" style="margin-bottom:2rem;">
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_users }}</div>
+        <div class="stat-label">Registered Users</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_lost + stats.total_found }}</div>
+        <div class="stat-label">Total Reports</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_matches }}</div>
+        <div class="stat-label">AI Matches Recorded</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total_recovered }}</div>
+        <div class="stat-label">Recovered Items</div>
+      </div>
+    </div>
+
+    <!-- All Reports Management -->
+    <div class="card" style="margin-bottom:2rem;">
+      <h2 style="font-size:1.2rem;margin-bottom:1rem;">All Lost &amp; Found Reports</h2>
+      {% if all_items %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Item Name</th>
+                <th>Reporter</th>
+                <th>Location</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in all_items %}
+                <tr>
+                  <td>#{{ item['id'] }}</td>
+                  <td>
+                    <span class="badge {% if item['report_type'] == 'lost' %}badge-lost{% else %}badge-found{% endif %}">
+                      {{ item['report_type']|upper }}
+                    </span>
+                    {% if item['is_demo'] %}<span class="badge badge-purple">DEMO</span>{% endif %}
+                  </td>
+                  <td><a href="{{ url_for('item_detail', item_id=item['id']) }}" style="font-weight:600;color:var(--indigo-600);">{{ item['item_name'] }}</a></td>
+                  <td>{{ item['reporter_name'] }}</td>
+                  <td>{{ item['location'] }}</td>
+                  <td>{{ item['event_date'] }}</td>
+                  <td><span class="badge badge-open">{{ item['status']|title }}</span></td>
+                  <td style="display:flex;gap:0.4rem;">
+                    <a href="{{ url_for('edit_item', item_id=item['id']) }}" class="btn btn-sm btn-outline">Edit</a>
+                    <form id="admDel-{{ item['id'] }}" method="POST" action="{{ url_for('delete_item', item_id=item['id']) }}" style="display:inline;">
+                      <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('admDel-{{ item['id'] }}', '{{ item['item_name']|e }}')">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted">No reports in database yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- Verification Queue -->
+    <div class="card">
+      <h2 style="font-size:1.2rem;margin-bottom:1rem;">Verification Queue</h2>
+      {% if all_verifications %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Matched Pair</th>
+                <th>Claimant</th>
+                <th>Agent 3 Score</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for v in all_verifications %}
+                <tr>
+                  <td>#{{ v['id'] }}</td>
+                  <td>{{ v['lost_name'] }} &harr; {{ v['found_name'] }}</td>
+                  <td>{{ v['claimant_name'] }}</td>
+                  <td>{{ v['verification_score']|round(1) }}%</td>
+                  <td><span class="badge badge-pending">{{ v['status']|replace('_', ' ')|title }}</span></td>
+                  <td><a href="{{ url_for('verify_ownership', match_id=v['match_id']) }}" class="btn btn-sm btn-primary">Review</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted">No ownership verification attempts recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+

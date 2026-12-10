@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+
+{% block title %}AI Match Results — ReclaimX{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
+    <div>
+      <span class="badge badge-purple" style="margin-bottom:0.65rem;">Agent 2: Multi-Modal Matching Engine</span>
+      <h1>AI Match Results</h1>
+      <p>
+        {% if focus_item %}
+          Showing ranked matches for <strong>{{ focus_item['item_name'] }}</strong> ({{ focus_item['report_type']|upper }}).
+        {% else %}
+          Ranked potential matches between lost and found reports using Image ({{ weights.image }}%), Description ({{ weights.description }}%), Location ({{ weights.location }}%), and Date ({{ weights.date }}%).
+        {% endif %}
+      </p>
+    </div>
+
+    <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+      {% if focus_item %}
+        <a href="{{ url_for('matches') }}" class="btn btn-outline-light">View All Matches</a>
+      {% endif %}
+      <form method="POST" action="{{ url_for('rescan_all') }}">
+        <button type="submit" class="btn btn-primary" data-loading-trigger="true" data-loading-text="Running full multi-agent AI scan across all open reports...">
+          Run Full AI Scan
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <!-- Transparency Notice -->
+    <div class="alert alert-info alert-inline">
+      <div>
+        <strong>How the Score Is Calculated:</strong>
+        <code>Overall = {{ weights.image/100 }}&times;Image + {{ weights.description/100 }}&times;Description + {{ weights.location/100 }}&times;Location + {{ weights.date/100 }}&times;Date</code>.
+        Active Models: <strong>{{ ai_status.vision_engine }}</strong> &amp; <strong>{{ ai_status.text_engine }}</strong>.
+        <em>Note: A high score indicates visual/contextual similarity — it is never treated as proof of ownership without verification.</em>
+      </div>
+    </div>
+
+    {% if match_cards %}
+      {% for m in match_cards %}
+        <article class="match-card">
+          <div class="match-header">
+            <div>
+              <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.3rem;">
+                <span class="badge {% if m['overall_score'] >= 70 %}badge-found{% elif m['overall_score'] >= 45 %}badge-pending{% else %}badge-open{% endif %}">
+                  {{ m['confidence_label'] }}
+                </span>
+                <span class="badge badge-purple">Match #{{ m['id'] }}</span>
+                <span class="badge {% if m['status'] == 'verified' %}badge-recovered{% else %}badge-open{% endif %}">
+                  Status: {{ m['status']|replace('_', ' ')|title }}
+                </span>
+              </div>
+              <h2 style="font-size:1.25rem;color:var(--navy-900);">
+                {{ m['lost_name'] }} &harr; {{ m['found_name'] }}
+              </h2>
+            </div>
+
+            <div class="score-ring-badge">
+              <span>Overall Match:</span>
+              <span style="color:#a5b4fc;font-size:1.25rem;">{{ m['overall_score']|round(1) }} / 100</span>
+            </div>
+          </div>
+
+          <!-- Side-by-Side Image & Report Comparison -->
+          <div class="match-comparison-grid">
+            <!-- Lost Item -->
+            <div class="match-item-panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+                <span class="badge badge-lost">LOST ITEM</span>
+                <span class="form-hint">{{ m['lost_date'] }}{% if m['lost_time'] %} {{ m['lost_time'] }}{% endif %}</span>
+              </div>
+              <div class="match-img-frame">
+                {% if m['lost_image'] %}
+                  <img src="{{ url_for('static', filename=m['lost_image']) }}" alt="{{ m['lost_name'] }}">
+                {% else %}
+                  <span style="color:#94a3b8;font-size:0.88rem;">No Lost Image Uploaded</span>
+                {% endif %}
+              </div>
+              <h3 style="font-size:1.05rem;margin-bottom:0.3rem;">
+                <a href="{{ url_for('item_detail', item_id=m['lost_item_id']) }}" style="color:var(--indigo-600);">{{ m['lost_name'] }}</a>
+              </h3>
+              <p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:0.6rem;">{{ m['lost_description'] }}</p>
+              <div class="form-hint"><strong>Location:</strong> {{ m['lost_location'] }} &middot; <strong>Category:</strong> {{ m['lost_category'] }}</div>
+            </div>
+
+            <!-- Found Item -->
+            <div class="match-item-panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+                <span class="badge badge-found">FOUND ITEM</span>
+                <span class="form-hint">{{ m['found_date'] }}{% if m['found_time'] %} {{ m['found_time'] }}{% endif %}</span>
+              </div>
+              <div class="match-img-frame">
+                {% if m['found_image'] %}
+                  <img src="{{ url_for('static', filename=m['found_image']) }}" alt="{{ m['found_name'] }}">
+                {% else %}
+                  <span style="color:#94a3b8;font-size:0.88rem;">No Found Image Uploaded</span>
+                {% endif %}
+              </div>
+              <h3 style="font-size:1.05rem;margin-bottom:0.3rem;">
+                <a href="{{ url_for('item_detail', item_id=m['found_item_id']) }}" style="color:var(--indigo-600);">{{ m['found_name'] }}</a>
+              </h3>
+              <p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:0.6rem;">{{ m['found_description'] }}</p>
+              <div class="form-hint"><strong>Location:</strong> {{ m['found_location'] }} &middot; <strong>Category:</strong> {{ m['found_category'] }}</div>
+            </div>
+          </div>
+
+          <!-- Score Breakdown Bars -->
+          <div class="score-breakdown-box">
+            <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.85rem;color:var(--navy-900);">Detailed AI Similarity Breakdown</div>
+            <div class="grid-2" style="gap:1rem;">
+              <div>
+                <div class="weight-row-label" style="color:var(--text-main);">
+                  <span>Image Similarity (Weight: {{ weights.image }}%)</span>
+                  <strong>{{ m['image_score']|round(1) }}%</strong>
+                </div>
+                <div class="progress-track progress-track-light"><div class="progress-fill" style="width:{{ m['image_score'] }}%;"></div></div>
+              </div>
+
+              <div>
+                <div class="weight-row-label" style="color:var(--text-main);">
+                  <span>Description &amp; Name Similarity (Weight: {{ weights.description }}%)</span>
+                  <strong>{{ m['description_score']|round(1) }}%</strong>
+                </div>
+                <div class="progress-track progress-track-light"><div class="progress-fill progress-fill-blue" style="width:{{ m['description_score'] }}%;"></div></div>
+              </div>
+
+              <div>
+                <div class="weight-row-label" style="color:var(--text-main);">
+                  <span>Location Similarity (Weight: {{ weights.location }}%)</span>
+                  <strong>{{ m['location_score']|round(1) }}%</strong>
+                </div>
+                <div class="progress-track progress-track-light"><div class="progress-fill progress-fill-green" style="width:{{ m['location_score'] }}%;"></div></div>
+              </div>
+
+              <div>
+                <div class="weight-row-label" style="color:var(--text-main);">
+                  <span>Date &amp; Time Proximity (Weight: {{ weights.date }}%)</span>
+                  <strong>{{ m['date_score']|round(1) }}%</strong>
+                </div>
+                <div class="progress-track progress-track-light"><div class="progress-fill progress-fill-amber" style="width:{{ m['date_score'] }}%;"></div></div>
+              </div>
+            </div>
+
+            {% if m['explanation'] %}
+              <p class="form-hint" style="margin-top:0.85rem;padding-top:0.7rem;border-top:1px solid var(--border-light);">
+                <strong>AI Explanation:</strong> {{ m['explanation'] }}
+              </p>
+            {% endif %}
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+            <span class="form-hint">Verify ownership before releasing or marking recovered.</span>
+            <div style="display:flex;gap:0.65rem;">
+              <a href="{{ url_for('item_detail', item_id=m['lost_item_id']) }}" class="btn btn-sm btn-outline">Inspect Lost Report</a>
+              <a href="{{ url_for('verify_ownership', match_id=m['id']) }}" class="btn btn-primary">
+                Verify Ownership &rarr;
+              </a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </div>
+        <h3 style="margin-bottom:0.45rem;">No AI Matches Found Above Threshold</h3>
+        <p class="text-muted" style="max-width:560px;margin:0 auto 1.25rem;">
+          Either there are not enough complementary lost &amp; found reports yet, or none met the similarity threshold.
+          Try submitting both a lost and a found report, or click "Run Full AI Scan".
+        </p>
+        <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+          <a href="{{ url_for('report_lost') }}" class="btn btn-primary">Report Lost Item</a>
+          <a href="{{ url_for('report_found') }}" class="btn btn-secondary">Report Found Item</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
