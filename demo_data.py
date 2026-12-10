@@ -1,25 +1,90 @@
 """
 demo_data.py — Clearly Labeled Demo Dataset Generator for Evaluation & Testing.
 
-Generates realistic lost & found pairs along with clean OpenCV-rendered PNG
-sample images in static/uploads/ so computer vision (HSV + ORB + CLIP) and
-NLP matching run on genuine data without any hardcoded fake scores.
+Generates realistic lost & found pairs along with real PNG sample images
+using OpenCV when available or a Pure-Python PNG encoder in serverless <10 MB mode.
 """
 
 import os
+import struct
 import uuid
+import zlib
 from datetime import date, timedelta
 
-import cv2
-import numpy as np
+try:
+    import cv2
+    import numpy as np
+    _CV_AVAILABLE = True
+except ImportError:
+    cv2 = None  # type: ignore
+    np = None  # type: ignore
+    _CV_AVAILABLE = False
 
 import database as db
 from agents.workflow import workflow
 
 
+def _encode_png_rgb(width: int, height: int, rgb_rows: list) -> bytes:
+    """Pure-Python 8-bit RGB PNG encoder using stdlib zlib & struct."""
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", crc)
+
+    raw_scanlines = bytearray()
+    for row in rgb_rows:
+        raw_scanlines.append(0)  # Filter type 0 (None)
+        raw_scanlines.extend(row)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes(raw_scanlines), level=6)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+
+def _generate_demo_image_pure_python(abs_path: str, kind: str, bg_bgr, accent_bgr) -> None:
+    """Draw a synthetic PNG illustration using only Python stdlib."""
+    w, h = 210, 160
+    bg_rgb = (int(bg_bgr[2]), int(bg_bgr[1]), int(bg_bgr[0]))
+    acc_rgb = (int(accent_bgr[2]), int(accent_bgr[1]), int(accent_bgr[0]))
+    rows = [bytearray([242, 242, 242] * w) for _ in range(h)]
+
+    def fill_rect(x0: int, y0: int, x1: int, y1: int, col: tuple) -> None:
+        for y in range(max(0, y0), min(h, y1)):
+            row = rows[y]
+            for x in range(max(0, x0), min(w, x1)):
+                idx = x * 3
+                row[idx], row[idx + 1], row[idx + 2] = col
+
+    if kind == "laptop":
+        fill_rect(35, 28, 175, 118, bg_rgb)
+        fill_rect(42, 35, 168, 110, (32, 41, 58))
+        fill_rect(90, 60, 120, 86, acc_rgb)
+        fill_rect(24, 120, 186, 132, bg_rgb)
+    elif kind == "wallet":
+        fill_rect(45, 45, 165, 120, bg_rgb)
+        fill_rect(45, 68, 165, 72, acc_rgb)
+        fill_rect(140, 78, 154, 92, acc_rgb)
+    elif kind == "headphones":
+        fill_rect(60, 35, 150, 50, bg_rgb)
+        fill_rect(52, 50, 70, 110, acc_rgb)
+        fill_rect(140, 50, 158, 110, acc_rgb)
+    else:
+        fill_rect(52, 32, 158, 128, bg_rgb)
+        fill_rect(88, 56, 122, 92, acc_rgb)
+
+    with open(abs_path, "wb") as f:
+        f.write(_encode_png_rgb(w, h, rows))
+
+
 def _generate_demo_image(upload_dir: str, kind: str, bg_bgr, accent_bgr, label: str) -> str:
     """Create a realistic synthetic item illustration PNG for reproducible CV testing."""
     os.makedirs(upload_dir, exist_ok=True)
+    filename = f"demo_{uuid.uuid4().hex[:10]}.png"
+    abs_path = os.path.join(upload_dir, filename)
+
+    if not _CV_AVAILABLE:
+        _generate_demo_image_pure_python(abs_path, kind, bg_bgr, accent_bgr)
+        return f"uploads/{filename}"
+
     canvas = np.full((320, 420, 3), 242, dtype=np.uint8)
 
     if kind == "laptop":
@@ -51,13 +116,11 @@ def _generate_demo_image(upload_dir: str, kind: str, bg_bgr, accent_bgr, label: 
         cv2.LINE_AA,
     )
 
-    filename = f"demo_{uuid.uuid4().hex[:10]}.png"
-    abs_path = os.path.join(upload_dir, filename)
     cv2.imwrite(abs_path, canvas)
     return f"uploads/{filename}"
 
 
-def seed_demo_dataset(static_dir: str, db_path: str = db.DEFAULT_DB_PATH) -> int:
+def seed_demo_dataset(static_dir: str, upload_dir: str = "", db_path: str = db.DEFAULT_DB_PATH) -> int:
     """
     Insert clearly labeled demo lost & found items and run the 4-Agent AI workflow.
     Returns the number of new demo items created.
@@ -67,7 +130,8 @@ def seed_demo_dataset(static_dir: str, db_path: str = db.DEFAULT_DB_PATH) -> int
     if not alex or not maya:
         return 0
 
-    upload_dir = os.path.join(static_dir, "uploads")
+    target_upload_dir = upload_dir or os.path.join(static_dir, "uploads")
+    media_root = os.path.dirname(os.path.abspath(target_upload_dir))
     today = date.today()
     d_yesterday = (today - timedelta(days=1)).strftime("%Y-%m-%d")
     d_today = today.strftime("%Y-%m-%d")
@@ -149,8 +213,9 @@ def seed_demo_dataset(static_dir: str, db_path: str = db.DEFAULT_DB_PATH) -> int
         if existing:
             continue
 
-        rel_img = _generate_demo_image(upload_dir, *spec["img"])
-        abs_img = os.path.join(static_dir, rel_img)
+        rel_img = _generate_demo_image(target_upload_dir, *spec["img"])
+        filename = os.path.basename(rel_img)
+        abs_img = os.path.join(target_upload_dir, filename)
         visual_features = workflow.analyze_uploaded_image(abs_img)
         item_id = db.create_item(
             user_id=spec["user_id"],
@@ -170,7 +235,6 @@ def seed_demo_dataset(static_dir: str, db_path: str = db.DEFAULT_DB_PATH) -> int
         created_ids.append(item_id)
 
     for iid in created_ids:
-        workflow.process_report_matches(iid, static_dir=static_dir, db_path=db_path)
+        workflow.process_report_matches(iid, static_dir=media_root, db_path=db_path)
 
     return len(created_ids)
-

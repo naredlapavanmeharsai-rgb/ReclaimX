@@ -321,3 +321,39 @@ def test_agent_modules_unit_checks(tmp_path):
     assert MatchingAgent(img_agent).confidence_for_score(78.0) == "High Confidence"
     assert OwnershipVerificationAgent().name == "Ownership Verification Agent"
 
+
+def test_serverless_pure_python_vision_and_vercel_entrypoint(tmp_path):
+    """Verify <10 MB Pure-Python vision/PNG fallback & Vercel api/index.py entrypoint."""
+    from ai.image_similarity import (
+        _pure_python_analyze,
+        _pure_python_similarity,
+        parse_image_dimensions_stdlib,
+    )
+    from demo_data import _generate_demo_image_pure_python
+
+    png1 = str(tmp_path / "pure_laptop1.png")
+    png2 = str(tmp_path / "pure_laptop2.png")
+    png3 = str(tmp_path / "pure_wallet.png")
+    _generate_demo_image_pure_python(png1, "laptop", (185, 190, 200), (99, 102, 241))
+    _generate_demo_image_pure_python(png2, "laptop", (180, 186, 196), (105, 98, 235))
+    _generate_demo_image_pure_python(png3, "wallet", (42, 68, 112), (180, 140, 90))
+
+    with open(png1, "rb") as f:
+        meta = parse_image_dimensions_stdlib(f.read())
+    assert meta == (210, 160, "PNG")
+    assert parse_image_dimensions_stdlib(b"not-an-image") is None
+
+    feat = _pure_python_analyze(png1)
+    assert feat["has_image"] is True
+    assert len(feat["dominant_colors"]) >= 1
+
+    sim_laptops = _pure_python_similarity(png1, png2)
+    sim_diff = _pure_python_similarity(png1, png3)
+    assert sim_laptops["score"] > sim_diff["score"]
+    assert sim_laptops["score"] >= 80.0
+
+    # Verify Vercel entrypoint imports app cleanly
+    import api.index as vercel_entry
+    assert vercel_entry.app is not None
+
+

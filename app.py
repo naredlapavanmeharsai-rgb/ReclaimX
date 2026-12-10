@@ -10,6 +10,7 @@ Connects:
 
 import json
 import os
+import tempfile
 import uuid
 from functools import wraps
 from typing import Optional
@@ -21,14 +22,22 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_from_directory,
     session,
     url_for,
 )
-from PIL import Image
 from werkzeug.security import check_password_hash, generate_password_hash
+
+try:
+    from PIL import Image
+    _PIL_AVAILABLE = True
+except ImportError:
+    Image = None  # type: ignore
+    _PIL_AVAILABLE = False
 
 import database as db
 from agents.workflow import workflow
+from ai.image_similarity import parse_image_dimensions_stdlib
 from demo_data import seed_demo_dataset
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
@@ -59,13 +68,19 @@ def _save_validated_image(file_storage, upload_dir: str) -> Optional[str]:
     if size > MAX_UPLOAD_BYTES:
         raise ValueError("Uploaded image exceeds the 5 MB size limit.")
 
-    # Verify image integrity using Pillow
-    try:
-        img = Image.open(file_storage.stream)
-        img.verify()
+    # Verify image integrity using Pillow (or stdlib binary header check in <10 MB serverless mode)
+    if _PIL_AVAILABLE:
+        try:
+            img = Image.open(file_storage.stream)
+            img.verify()
+            file_storage.stream.seek(0)
+        except Exception as exc:
+            raise ValueError("The uploaded file is corrupted or not a valid image.") from exc
+    else:
+        raw = file_storage.stream.read()
         file_storage.stream.seek(0)
-    except Exception as exc:
-        raise ValueError("The uploaded file is corrupted or not a valid image.") from exc
+        if not parse_image_dimensions_stdlib(raw):
+            raise ValueError("The uploaded file is corrupted or not a valid image.")
 
     ext = filename.rsplit(".", 1)[1].lower()
     os.makedirs(upload_dir, exist_ok=True)
@@ -79,9 +94,23 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     """Create and configure the Flask application."""
     app = Flask(__name__)
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    app.config["DB_PATH"] = db_path or db.DEFAULT_DB_PATH
+    is_vercel = bool(os.environ.get("VERCEL"))
+
+    if db_path:
+        app.config["DB_PATH"] = db_path
+    elif is_vercel:
+        vercel_tmp = os.path.join(tempfile.gettempdir(), "reclaimx")
+        os.makedirs(vercel_tmp, exist_ok=True)
+        app.config["DB_PATH"] = os.path.join(vercel_tmp, "reclaimx.db")
+    else:
+        app.config["DB_PATH"] = db.DEFAULT_DB_PATH
+
     app.config["STATIC_DIR"] = os.path.join(base_dir, "static")
-    app.config["UPLOAD_DIR"] = os.path.join(app.config["STATIC_DIR"], "uploads")
+    app.config["UPLOAD_DIR"] = (
+        os.path.join(tempfile.gettempdir(), "reclaimx", "uploads")
+        if is_vercel
+        else os.path.join(app.config["STATIC_DIR"], "uploads")
+    )
     app.config["SECRET_KEY"] = os.environ.get(
         "DETECTIVE_SECRET_KEY", "detective-dev-secret-key-change-in-prod"
     )
@@ -89,6 +118,13 @@ def create_app(db_path: Optional[str] = None) -> Flask:
 
     os.makedirs(app.config["UPLOAD_DIR"], exist_ok=True)
     db.init_db(app.config["DB_PATH"])
+
+    def _media_root() -> str:
+        return os.path.dirname(os.path.abspath(app.config["UPLOAD_DIR"]))
+
+    @app.route("/static/uploads/<path:filename>")
+    def serve_uploaded_file(filename: str):
+        return send_from_directory(app.config["UPLOAD_DIR"], filename)
 
     # -----------------------------------------------------------------------
     # Auth Helpers & Context Processor
@@ -298,7 +334,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                 return render_template(template_name, form_data=form_data)
 
             abs_image = (
-                os.path.join(app.config["STATIC_DIR"], rel_image) if rel_image else None
+                os.path.join(_media_root(), rel_image) if rel_image else None
             )
             visual_features = workflow.analyze_uploaded_image(abs_image)
 
@@ -319,7 +355,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
 
             # Run Agent 2 (Matching) + Agent 4 (Notification)
             found_matches = workflow.process_report_matches(
-                item_id, static_dir=app.config["STATIC_DIR"], db_path=app.config["DB_PATH"]
+                item_id, static_dir=_media_root(), db_path=app.config["DB_PATH"]
             )
             if found_matches:
                 flash(
@@ -427,7 +463,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
             if file_obj and file_obj.filename:
                 try:
                     new_rel_img = _save_validated_image(file_obj, app.config["UPLOAD_DIR"])
-                    abs_img = os.path.join(app.config["STATIC_DIR"], new_rel_img)
+                    abs_img = os.path.join(_media_root(), new_rel_img)
                     new_visual = workflow.analyze_uploaded_image(abs_img)
                 except ValueError as err:
                     flash(str(err), "danger")
@@ -448,7 +484,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                 db_path=app.config["DB_PATH"],
             )
             workflow.process_report_matches(
-                item_id, static_dir=app.config["STATIC_DIR"], db_path=app.config["DB_PATH"]
+                item_id, static_dir=_media_root(), db_path=app.config["DB_PATH"]
             )
             flash("Report updated and AI matches refreshed.", "success")
             return redirect(url_for("item_detail", item_id=item_id))
@@ -475,7 +511,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     @login_required
     def rescan_item(item_id: int):
         found_matches = workflow.process_report_matches(
-            item_id, static_dir=app.config["STATIC_DIR"], db_path=app.config["DB_PATH"]
+            item_id, static_dir=_media_root(), db_path=app.config["DB_PATH"]
         )
         flash(
             f"AI re-scan completed. Found {len(found_matches)} potential match(es).",
@@ -515,7 +551,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                 w_img, w_desc, w_loc, w_date, app.config["DB_PATH"]
             )
             workflow.run_full_rescan(
-                static_dir=app.config["STATIC_DIR"], db_path=app.config["DB_PATH"]
+                static_dir=_media_root(), db_path=app.config["DB_PATH"]
             )
             flash("AI matching weights updated and all matches re-scored.", "success")
         except ValueError as err:
@@ -558,7 +594,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     @login_required
     def rescan_all():
         total = workflow.run_full_rescan(
-            static_dir=app.config["STATIC_DIR"], db_path=app.config["DB_PATH"]
+            static_dir=_media_root(), db_path=app.config["DB_PATH"]
         )
         flash(f"Full AI scan completed across open reports ({total} match evaluation(s)).", "success")
         return redirect(url_for("matches"))
@@ -699,7 +735,9 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     @admin_required
     def admin_seed_demo():
         created = seed_demo_dataset(
-            static_dir=app.config["STATIC_DIR"], db_path=app.config["DB_PATH"]
+            static_dir=app.config["STATIC_DIR"],
+            upload_dir=app.config["UPLOAD_DIR"],
+            db_path=app.config["DB_PATH"],
         )
         if created > 0:
             flash(

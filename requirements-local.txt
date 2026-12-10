@@ -1,0 +1,6 @@
+# Full Local Runtime with OpenCV Computer Vision (HSV + ORB + K-means)
+-r requirements.txt
+Pillow>=10.4.0,<11.0.0
+numpy>=1.26.4,<2.0.0
+opencv-python-headless>=4.10.0.84,<4.11.0
+

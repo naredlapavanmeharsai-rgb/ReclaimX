@@ -1,18 +1,6 @@
-# Core Web Framework
-Flask>=3.0.0
-Werkzeug>=3.0.0
-
-# Image Processing & Computer Vision
-Pillow>=10.0.0
-numpy>=1.26.0
-opencv-python-headless>=4.9.0
-
-# Deep Learning / Pretrained AI Models (optional runtime upgrade with built-in OpenCV + NumPy TF-IDF fallbacks)
-# sentence-transformers powers all-MiniLM-L6-v2 text embeddings and CLIP vision embeddings
-sentence-transformers>=2.6.0
-transformers>=4.38.0
-torch>=2.2.0
-
-# Testing
-pytest>=8.0.0
-
+# Production / Vercel Serverless Dependencies (< 10 MB bundle)
+# Uses built-in Pure-Python Vision (Color + Spatial Grid) & Pure-Python TF-IDF NLP engines.
+# For local OpenCV (HSV+ORB), use: requirements-local.txt
+# For full CLIP + SentenceTransformer deep learning backend, use: requirements-ml.txt
+Flask>=3.0.0,<4.0.0
+Werkzeug>=3.0.0,<4.0.0

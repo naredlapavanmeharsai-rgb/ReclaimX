@@ -14,8 +14,6 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional
 
-import numpy as np
-
 _ST_MODEL = None
 _ST_CHECKED = False
 _ST_AVAILABLE = False
@@ -63,30 +61,31 @@ def _normalize_tokens(text: str) -> set:
 
 
 def _cosine_from_ngrams(grams1: List[str], grams2: List[str]) -> float:
-    """Compute sublinear TF-IDF cosine similarity in pure Python + NumPy."""
+    """Compute sublinear TF-IDF cosine similarity in pure Python (zero external deps)."""
     if not grams1 or not grams2:
         return 0.0
     c1 = Counter(grams1)
     c2 = Counter(grams2)
-    vocab = list(set(c1.keys()) | set(c2.keys()))
+    vocab = set(c1.keys()) | set(c2.keys())
     if not vocab:
         return 0.0
 
-    # Smooth IDF over the two-document pair + sublinear TF
-    v1 = np.zeros(len(vocab), dtype=np.float64)
-    v2 = np.zeros(len(vocab), dtype=np.float64)
-    for i, term in enumerate(vocab):
+    dot_val = 0.0
+    norm1_sq = 0.0
+    norm2_sq = 0.0
+    for term in vocab:
         df = (1 if term in c1 else 0) + (1 if term in c2 else 0)
         idf = math.log((2.0 + 1.0) / (df + 1.0)) + 1.0
-        if c1[term] > 0:
-            v1[i] = (1.0 + math.log(c1[term])) * idf
-        if c2[term] > 0:
-            v2[i] = (1.0 + math.log(c2[term])) * idf
+        w1 = (1.0 + math.log(c1[term])) * idf if c1[term] > 0 else 0.0
+        w2 = (1.0 + math.log(c2[term])) * idf if c2[term] > 0 else 0.0
+        dot_val += w1 * w2
+        norm1_sq += w1 * w1
+        norm2_sq += w2 * w2
 
-    denom = float(np.linalg.norm(v1) * np.linalg.norm(v2))
+    denom = math.sqrt(norm1_sq) * math.sqrt(norm2_sq)
     if denom == 0.0:
         return 0.0
-    return float(np.dot(v1, v2) / denom)
+    return dot_val / denom
 
 
 def _word_ngrams(text: str) -> List[str]:
@@ -156,7 +155,7 @@ def compute_text_similarity(
     if st_model is not None:
         try:
             emb = st_model.encode([full1, full2], normalize_embeddings=True)
-            cos = float(np.dot(emb[0], emb[1]))
+            cos = float(sum(float(a) * float(b) for a, b in zip(emb[0], emb[1])))
             semantic_score = max(0.0, min(100.0, ((cos - 0.10) / 0.85) * 100.0))
             blended = min(100.0, round(0.75 * semantic_score + 0.25 * tfidf_score + category_bonus * 0.5, 2))
             return {

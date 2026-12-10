@@ -1,0 +1,7 @@
+# Dedicated AI/ML Backend Runtime (Render / Railway / Hugging Face Spaces / Docker)
+# Not for Vercel Serverless Functions (PyTorch + CUDA exceed Vercel's 250 MB limit)
+-r requirements-local.txt
+sentence-transformers>=2.6.0
+transformers>=4.38.0
+torch>=2.2.0
+

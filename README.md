@@ -87,15 +87,24 @@ python -m venv .venv
 
 ### Step 2: Install Dependencies
 
-Install core dependencies (fast, works completely offline after install using OpenCV + TF-IDF engines):
-```powershell
-python -m pip install flask werkzeug pillow numpy opencv-python-headless pytest
-```
+Dependencies are cleanly separated by environment:
 
-*(Optional)* Install deep-learning transformers if you also want `SentenceTransformer` & `CLIP` embeddings (requires ~2 GB disk space and internet on first model download):
-```powershell
-python -m pip install -r requirements.txt
-```
+- **Vercel Serverless Production (`< 10 MB` bundle)**:
+  ```powershell
+  python -m pip install -r requirements.txt
+  ```
+- **Local Development with OpenCV (`HSV + ORB`)**:
+  ```powershell
+  python -m pip install -r requirements-local.txt
+  ```
+- **Dedicated AI/ML Backend (`CLIP + SentenceTransformers` on Render/Railway/HF Spaces)**:
+  ```powershell
+  python -m pip install -r requirements-ml.txt
+  ```
+- **Automated Testing**:
+  ```powershell
+  python -m pip install -r requirements-dev.txt
+  ```
 
 ### Step 3: Run the Application
 
@@ -104,6 +113,16 @@ python app.py
 ```
 
 Open your browser to: **http://127.0.0.1:5000**
+
+### Deploying to Vercel (< 10 MB Serverless Bundle)
+
+1. Push the updated repository (`vercel.json`, `.vercelignore`, `api/index.py`, and slim `requirements.txt`).
+2. In Vercel Project Settings:
+   - **Root Directory**: leave as `.` (the repository root `ReclaimX`).
+   - **Python Version**: `3.12`.
+   - **Environment Variables**: set `DETECTIVE_SECRET_KEY` to a random production secret.
+3. Redeploy from the Vercel dashboard or `vercel --prod`.
+   *(Note: Vercel `/tmp` SQLite storage is ephemeral across cold starts. For persistent multi-user production data and full PyTorch/CLIP inference, host the Flask + ML backend on Render, Railway, or Fly.io with PostgreSQL/S3 while keeping Vercel for the edge frontend or lightweight web tier.)*
 
 ---
 

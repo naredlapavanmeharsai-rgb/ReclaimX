@@ -1,0 +1,4 @@
+# Development & Automated Testing Dependencies
+-r requirements-local.txt
+pytest>=8.0.0
+

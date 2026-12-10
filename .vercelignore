@@ -1,0 +1,24 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Git & local database/runtime artifacts
+.git/
+.gitignore
+*.db
+*.sqlite3
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Development, testing & heavy ML files
+tests/
+models/
+requirements-local.txt
+requirements-ml.txt
+requirements-dev.txt
+README.md
+
